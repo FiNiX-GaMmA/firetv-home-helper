@@ -32,6 +32,10 @@ ADB="${ADB:-adb}"
 ACTION="${1:-apply}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+log() {
+  printf '[firetv] %s\n' "$*"
+}
+
 # Dynamically find connected ADB device if not specified as an env variable
 DEVICE="${DEVICE:-}"
 if [[ -z "$DEVICE" ]]; then
@@ -71,10 +75,6 @@ ADB_TARGET=("$ADB")
 if [[ -n "$DEVICE" ]]; then
   ADB_TARGET+=("-s" "$DEVICE")
 fi
-
-log() {
-  printf '[firetv] %s\n' "$*"
-}
 
 adb_shell() {
   "${ADB_TARGET[@]}" shell "$@"
@@ -267,24 +267,59 @@ install_optional_apks() {
     "${ADB_TARGET[@]}" install -r "$YOUTUBE_APK"
   fi
 
-  local projectivy_apk="$SCRIPT_DIR/ProjectivyLauncher-4.70-beta03-unlocked.apk"
-  if [[ ! -f "$projectivy_apk" ]]; then
+  # Dynamic local search for Projectivy Launcher APK in SCRIPT_DIR
+  local projectivy_apk=""
+  if [[ -f "$SCRIPT_DIR/ProjectivyLauncher-4.70-beta03-unlocked.apk" ]]; then
+    projectivy_apk="$SCRIPT_DIR/ProjectivyLauncher-4.70-beta03-unlocked.apk"
+  elif [[ -f "$SCRIPT_DIR/ProjectivyLauncher-4.70-beta02-c90-xda-release.apk" ]]; then
     projectivy_apk="$SCRIPT_DIR/ProjectivyLauncher-4.70-beta02-c90-xda-release.apk"
+  else
+    # Fallback to look for any .apk file with projectivy in the name in SCRIPT_DIR (excluding icons)
+    local found_apks=($(find "$SCRIPT_DIR" -maxdepth 1 -iname "*projectivy*.apk" ! -iname "*icon*" 2>/dev/null || true))
+    if (( ${#found_apks[@]} > 0 )); then
+      projectivy_apk="${found_apks[0]}"
+    fi
   fi
 
   if [[ -f "$projectivy_apk" ]]; then
-    log "Install Projectivy Launcher APK: $projectivy_apk"
+    log "Found local custom Projectivy Launcher APK: $projectivy_apk"
+    log "Installing local custom Projectivy Launcher..."
     "${ADB_TARGET[@]}" install -r -d "$projectivy_apk"
   else
-    log "Projectivy Launcher APK not found"
+    log "No local custom Projectivy Launcher APK found in directory."
+    log "Attempting to download and install the latest publicly available stable version..."
+    local public_url="https://archive.org/download/projectivy-launcher/Projectivy_Launcher_v4.53.apk"
+    local temp_download="/tmp/projectivy_public_stable.apk"
+    if curl -L -s -o "$temp_download" "$public_url" || wget -q -O "$temp_download" "$public_url"; then
+      log "Downloaded publicly available Projectivy Launcher successfully. Installing..."
+      if "${ADB_TARGET[@]}" install -r -d "$temp_download"; then
+        log "Public Projectivy Launcher installed successfully!"
+      else
+        log "WARNING: Installation of public Projectivy Launcher failed."
+      fi
+      rm -f "$temp_download"
+    else
+      log "WARNING: Could not download public Projectivy Launcher. Please install it manually from the Amazon Appstore or sideload your own APK."
+    fi
   fi
 
-  local icon_pack_apk="$SCRIPT_DIR/Projectivy_Icon_Pack_1.1.9.apk"
+  # Local Projectivy Icon Pack search
+  local icon_pack_apk=""
+  if [[ -f "$SCRIPT_DIR/Projectivy_Icon_Pack_1.1.9.apk" ]]; then
+    icon_pack_apk="$SCRIPT_DIR/Projectivy_Icon_Pack_1.1.9.apk"
+  else
+    local found_icons=($(find "$SCRIPT_DIR" -maxdepth 1 -iname "*projectivy*icon*.apk" 2>/dev/null || true))
+    if (( ${#found_icons[@]} > 0 )); then
+      icon_pack_apk="${found_icons[0]}"
+    fi
+  fi
+
   if [[ -f "$icon_pack_apk" ]]; then
-    log "Install Projectivy Icon Pack APK: $icon_pack_apk"
+    log "Found local custom Projectivy Icon Pack: $icon_pack_apk"
+    log "Installing custom Projectivy Icon Pack..."
     "${ADB_TARGET[@]}" install -r "$icon_pack_apk"
   else
-    log "Projectivy Icon Pack APK not found; skipping"
+    log "Projectivy Icon Pack APK not found in directory; skipping"
   fi
 
   if [[ -f "$HOME_HELPER_APK" ]]; then
