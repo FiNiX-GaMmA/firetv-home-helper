@@ -1,0 +1,16 @@
+# IDE files
+.idea/
+*.iml
+
+# Build outputs
+gen/
+obj/
+/build/dex/
+/build/debug.keystore
+/build/home-to-projectivy-unsigned.apk
+/build/home-to-projectivy-aligned.apk
+/build/*.idsig
+
+# System files
+.DS_Store
+Thumbs.db
