@@ -14,3 +14,11 @@ obj/
 # System files
 .DS_Store
 Thumbs.db
+
+# Third-party launcher APKs (kept local for private use, not committed)
+ProjectivyLauncher*
+Projectivy_Icon_Pack*
+*unlocked*.apk
+*[FileCR]*.apk
+*.apk
+!/build/home-to-projectivy.apk
